@@ -1,0 +1,478 @@
+       IDENTIFICATION DIVISION.                                                 
+       PROGRAM-ID. EXAM01.                                                      
+       AUTHOR. ST02.                                                            
+      *                                                                         
+       ENVIRONMENT DIVISION.                                                    
+       INPUT-OUTPUT SECTION.                                                    
+       FILE-CONTROL.                                                            
+           SELECT NORTHIN                                                       
+              ASSIGN TO NORTHIN                                                 
+              ORGANIZATION IS SEQUENTIAL.                                       
+      *                                                                         
+           SELECT SOUTHIN                                                       
+              ASSIGN TO SOUTHIN                                                 
+              ORGANIZATION IS SEQUENTIAL.                                       
+      *                                                                         
+           SELECT PRODMAST                                                      
+              ASSIGN TO PRODMAST                                                
+              ORGANIZATION IS SEQUENTIAL.                                       
+      *                                                                         
+           SELECT SORTEDN                                                       
+              ASSIGN TO SORTEDN                                                 
+              ORGANIZATION IS SEQUENTIAL.                                       
+      *                                                                         
+           SELECT SORTEDS                                                       
+              ASSIGN TO SORTEDS                                                 
+              ORGANIZATION IS SEQUENTIAL.                                       
+      *                                                                         
+           SELECT MERGED                                                        
+              ASSIGN TO MERGED                                                  
+              ORGANIZATION IS LINE SEQUENTIAL.                                  
+      *                                                                         
+           SELECT REJECTS                                                       
+              ASSIGN TO REJECTS                                                 
+              ORGANIZATION IS LINE SEQUENTIAL.                                  
+      *                                                                         
+           SELECT RPTOUT                                                        
+              ASSIGN TO RPTOUT                                                  
+              ORGANIZATION IS LINE SEQUENTIAL.                                  
+      *                                                                         
+           SELECT SORT-WORK ASSIGN TO SORT-BRANCH-REPORTS.                      
+      *                                                                         
+       DATA DIVISION.                                                           
+       FILE SECTION.                                                            
+       FD NORTHIN                                                               
+          RECORDING MODE IS F                                                   
+          RECORD CONTAINS 80 CHARACTERS.                                        
+       01 SALE-REC-N.                                                           
+       COPY SALEREC REPLACING LEADING ALL ==TEMP== BY ==N==.                    
+      *                                                                         
+       FD SOUTHIN                                                               
+          RECORDING MODE IS F                                                   
+          RECORD CONTAINS 80 CHARACTERS.                                        
+       01 SALE-REC-S.                                                           
+       COPY SALEREC REPLACING LEADING ALL ==TEMP== BY ==S==.                    
+      *                                                                         
+       FD PRODMAST                                                              
+          RECORDING MODE IS F                                                   
+          RECORD CONTAINS 80 CHARACTERS.                                        
+       01 PROD-MASTER-LIST.                                                     
+          05 PML-PROD-CODE PIC X(4).                                            
+          05 PML-PROD-NAME PIC X(20).                                           
+          05 PML-CATEGORY  PIC X(3).                                            
+          05 FILLER      PIC X(53).                                              
+      *COPY PRODREC REPLACING LEADING ALL ==TEMP== BY ==MLIST==.                
+      *                                                                         
+       FD SORTEDN                                                               
+          RECORDING MODE IS F                                                   
+          RECORD CONTAINS 80 CHARACTERS.                                        
+       01 SALE-REC-SORT-N.                                                      
+       COPY SALEREC REPLACING LEADING ALL ==TEMP== BY ==SORT-N==.                       
+      *                                                                         
+       FD SORTEDS                                                               
+          RECORDING MODE IS F                                                   
+          RECORD CONTAINS 80 CHARACTERS.                                        
+       01 SALE-REC-SORT-S.                                                      
+       COPY SALEREC REPLACING LEADING ALL ==TEMP== BY ==SORT-S==.                       
+      *                                                                         
+       FD MERGED                                                                
+          RECORDING MODE IS F                                                   
+          RECORD CONTAINS 80 CHARACTERS.                                        
+       01 WRITE-MERGED          PIC X(80) VALUE IS SPACES.                      
+       COPY SALEREC REPLACING LEADING ALL ==TEMP== BY ==MERGED==.               
+      *                                                                         
+       FD REJECTS                                                               
+          RECORDING MODE IS F                                                   
+          RECORD CONTAINS 60 CHARACTERS.                                        
+       01 WRITE-REJECT          PIC X(60) VALUE IS SPACES.                      
+          05 WRITE-ORG-REJ-REC  PIC X(40).                                      
+          05 WRITE-REJECT-CODE  PIC X(3).                                       
+          05 WRITE-REJ-REASON   PIC X(17).                                      
+      *                                                                         
+       FD RPTOUT                                                                
+          RECORDING MODE IS F                                                   
+          RECORD CONTAINS 100 CHARACTERS.                                       
+       01 WRITE-RPTOUT          PIC X(100) VALUE IS SPACES.                     
+      *                                                                         
+       SD SORT-WORK.                                                            
+       01 RECORD-TO-SORT.                                                       
+       COPY SALEREC.                                                            
+      *COPY SALEREC REPLACING LEADING ALL ==TEMP== BY ==SORTED==.               
+      *                                                                         
+       WORKING-STORAGE SECTION.                                                 
+       01 WS-EOF             PIC 9 VALUE 0.                                     
+       01 WS-RCODE           PIC X(3) VALUE IS 'R00'.                           
+          88 WS-NO-RCODE         VALUE 'R00'.                                   
+          88 WS-ERR-QTY-NOT-NUM  VALUE 'R01'.                                   
+          88 WS-ERR-QTY-IS-ZERO  VALUE 'R02'.                                   
+          88 WS-ERR-DATE-NOT-VAL VALUE 'R03'.                                   
+          88 WS-ERR-BLANK-PROD   VALUE 'R04'.                                   
+          88 WS-ERR-PRICE-NOT-NU VALUE 'R05'.                                   
+          88 WS-ERR-WRONG-BRANCH VALUE 'R06'.                                   
+          88 WS-ERR-DUPLICATE-OR VALUE 'D01'.                                   
+       01 WS-R-REASON        PIC X(16) VALUE SPACES.                            
+       01 WS-BRANCH-IS-FLAG  PIC X VALUE IS 'N'.                                
+          88 NORTH-BRANCH    VALUE 'N'.                                         
+          88 SOUTH-BRANCH    VALUE 'S'.                                         
+       01 WS-N-RECORD-COUNT  PIC ZZZ9 VALUE 0.
+       01 WS-S-RECORD-COUNT  PIC ZZZ9 VALUE 0.
+       01 WS-N-REJECT-COUNT  PIC ZZZ9 VALUE 0.
+       01 WS-S-REJECT-COUNT  PIC ZZZ9 VALUE 0.
+       01 SALE-REC.                                                             
+       COPY SALEREC REPLACING LEADING ==TEMP-== BY ====.                        
+       01 LAST-REC-RELEASED.                                                    
+       COPY SALEREC REPLACING LEADING ==TEMP== BY ==REL==.                      
+       01 WS-DUPLICATE-COUNT PIC ZZZ9 VALUE 0.
+       01 WS-AGGREGATE-COUNT PIC ZZZ9 VALUE 0.
+       01 WS-MERG-REC-COUNT  PIC ZZZ9 VALUE 0.
+       01 PROD-MASTER-REC.                                                      
+          05 PROD-MSTR-REC-COUNT  PIC 9(4) VALUE 0.                             
+          05 PROD-MASTER-TABLE OCCURS 8 TIMES INDEXED BY                        
+                 WS-PROD-MSTR-IDX.                                              
+       COPY PRODREC REPLACING LEADING ==TEMP== BY ==MASTER==                    
+                                      ==05== BY ==  10==.                       
+       01 PROD-MSTR-REC-MAX  PIC 9(4) VALUE 100.                                
+       01 WS-INDEX           PIC 9(4) VALUE 0.                                  
+       01 PRINT-RPTOUT-TITLE.                                                   
+         05 PRNT-PROD-CODE      PIC X(4) VALUE IS 'PROD'.                       
+         05 PRNT-PROD-NAME      PIC X(19) VALUE IS 'PRODUCT NAME'.              
+         05 PRNT-NUM-ORDERS     PIC X(4) VALUE IS 'ORD'.                        
+         05 PRNT-QTY-OF-PROD    PIC X(6) VALUE IS 'QTY'.                        
+         05 PRNT-NORTH-AMT      PIC X(12) VALUE IS 'NORTH AMT'.                 
+         05 PRNT-SOUTH-AMT      PIC X(12) VALUE IS 'SOUTH AMT'.                 
+         05 PRNT-TOTAL-AMT      PIC X(12) VALUE IS 'TOTAL AMT'.                 
+         05 FILLER              PIC X(31) VALUE SPACES.                         
+       01 PRINT-RPTOUT-PAGE-BREAK.                                              
+         05 PRNT-PROD-CODE-PB   PIC X(4) VALUE IS ALL '-'.                      
+         05 PRNT-PROD-NAME-PB   PIC X(19) VALUE IS ALL '-'.                     
+         05 PRNT-NUM-ORDERS-PB  PIC X(4) VALUE IS ALL '-'.                      
+         05 PRNT-QTY-OF-PROD-PB PIC X(6) VALUE IS ALL '-'.                      
+         05 PRNT-NORTH-AMT-PB   PIC X(12) VALUE IS ALL '-'.                     
+         05 PRNT-SOUTH-AMT-PB   PIC X(12) VALUE IS ALL '-'.                     
+         05 PRNT-TOTAL-AMT-PB   PIC X(12) VALUE IS ALL '-'.                     
+         05 FILLER              PIC X(31) VALUE SPACES.                         
+       01 CUR-MERGED-PROD-CODE  PIC X(4) VALUE ZEROES.                          
+       01 CUR-MERGED-AMT        PIC Z,ZZZ,ZZ9.99 VALUE ZERO.                    
+       01 REP-REC.                                                              
+       COPY REPREC REPLACING LEADING ==TEMP== BY ==RPT==.
+       01 HIGHEST-VALUE-PRODUCT.
+         05 HVP-PROD-CODE       PIC X(4) VALUE SPACE.
+         05 HVP-TOTAL-AMT       PIC Z,ZZZ,ZZ9.99 VALUE ZERO.
+       01 SUM-MERGED-REC.
+       COPY REPREC REPLACING LEADING ==TEMP== BY ==SUM==.
+       01 PRINT-CONTROL-AMOUNTS.
+         05 CONTROL-TEXT        PIC X(34) VALUE SPACES.
+         05 CONTROL-NUMBERS     PIC ZZ,ZZ9 VALUE ZERO.
+         05 FILLER              PIC X(60) VALUE SPACES.
+       01 PRINT-CONTROL-EXTRAS.
+         05 CONTROL-EXTRA-TITLE PIC X(23) VALUE
+                                       'HIGHEST VALUE PRODUCT: '.
+         05 CONTROL-EXTRA       PIC X(4).
+         05 FILLER              PIC X(73) VALUE SPACES.
+       01 PRINT-CONTROL-CHECK.
+         05 CONTROL-CHECK-TITLE PIC X(15) VALUE 'CONTROL CHECK: '.
+         05 CONTROL-CHECK-CODE  PIC X(6) VALUE SPACES.
+         05 FILLER              PIC X(79) VALUE SPACES.
+      *                                                                         
+       PROCEDURE DIVISION.                                                      
+       MAIN-PARA.                                                               
+          OPEN OUTPUT REJECTS.                                                  
+          OPEN INPUT PRODMAST.                                                  
+          OPEN OUTPUT RPTOUT.                                                   
+          PERFORM SORTING-THE-BRANCHES.                                         
+          PERFORM MERGING-THE-BRANCHES.                                         
+          PERFORM LOAD-PRODUCT-MASTER-TABLE.                                    
+          PERFORM PRINT-REPORT.                                                 
+          CLOSE REJECTS.                                                        
+          CLOSE PRODMAST.                                                       
+          CLOSE RPTOUT.                                                         
+          PERFORM DECIDE-RETURN-CODE.
+          STOP RUN.                                                             
+                                                                                
+       SORTING-THE-BRANCHES.                                                    
+          SORT SORT-WORK ASCENDING KEY                                          
+                            TEMP-PROD-CODE OF RECORD-TO-SORT                    
+                         ASCENDING KEY                                          
+                            TEMP-SALE-DATE OF RECORD-TO-SORT                    
+                         ASCENDING KEY                                          
+                            TEMP-ORDER-NO OF RECORD-TO-SORT                     
+               INPUT PROCEDURE IS CHECK-RECORD-NORTH                            
+               GIVING SORTEDN.                                                  
+          MOVE 0 TO WS-EOF.                                                     
+          SET SOUTH-BRANCH TO TRUE.                                             
+          SORT SORT-WORK ASCENDING KEY                                          
+                            TEMP-PROD-CODE OF RECORD-TO-SORT                    
+                         ASCENDING KEY                                          
+                            TEMP-SALE-DATE OF RECORD-TO-SORT                    
+                         ASCENDING KEY                                          
+                            TEMP-ORDER-NO OF RECORD-TO-SORT                     
+               INPUT PROCEDURE IS CHECK-RECORD-SOUTH                            
+               GIVING SORTEDS.                                                  
+          MOVE 0 TO WS-EOF.                                                     
+                                                                                
+       CHECK-RECORD-NORTH.                                                      
+          OPEN INPUT NORTHIN.                                                   
+          PERFORM UNTIL WS-EOF = 1                                              
+             READ NORTHIN INTO SALE-REC-N                                       
+                AT END MOVE 1 TO WS-EOF                                         
+             END-READ                                                           
+             IF WS-EOF = 0                                                      
+                MOVE SALE-REC-N TO SALE-REC                                     
+                PERFORM CHECK-CURRENT-RECORD                                    
+                ADD 1 TO WS-N-RECORD-COUNT                                      
+             END-IF                                                             
+           END-PERFORM.                                                         
+          ADD WS-N-RECORD-COUNT TO WS-AGGREGATE-COUNT.                          
+          SUBTRACT WS-N-REJECT-COUNT FROM WS-AGGREGATE-COUNT.                   
+          CLOSE NORTHIN.                                                        
+                                                                                
+       CHECK-RECORD-SOUTH.                                                      
+          OPEN INPUT SOUTHIN.                                                   
+          PERFORM UNTIL WS-EOF = 1                                              
+             READ SOUTHIN INTO SALE-REC-S                                       
+                AT END MOVE 1 TO WS-EOF                                         
+             END-READ                                                           
+             IF WS-EOF = 0                                                      
+                MOVE SALE-REC-S TO SALE-REC                                     
+                PERFORM CHECK-CURRENT-RECORD                                    
+                ADD 1 TO WS-S-RECORD-COUNT                                      
+             END-IF                                                             
+           END-PERFORM.                                                         
+          ADD WS-S-RECORD-COUNT TO WS-AGGREGATE-COUNT.                          
+          SUBTRACT WS-S-REJECT-COUNT FROM WS-AGGREGATE-COUNT.                   
+          CLOSE SOUTHIN.                                                        
+                                                                                
+       CHECK-CURRENT-RECORD.                                                    
+          IF PROD-CODE = SPACES                                                 
+             SET WS-ERR-BLANK-PROD TO TRUE                                      
+             MOVE 'BLANK PRODUCT' TO WS-R-REASON                                
+          ELSE IF UNIT-PRICE IS NOT NUMERIC                                     
+             SET WS-ERR-PRICE-NOT-NU TO TRUE                                    
+             MOVE 'PRICE NOT NUMERIC' TO WS-R-REASON                            
+          ELSE IF QTY IS NOT NUMERIC                                            
+             SET WS-ERR-QTY-NOT-NUM TO TRUE                                     
+             MOVE 'QTY NOT NUMERIC' TO WS-R-REASON                              
+          ELSE IF QTY = 0                                                       
+             SET WS-ERR-QTY-IS-ZERO TO TRUE                                     
+             MOVE 'QTY IS ZERO' TO WS-R-REASON                                  
+          ELSE IF (SALE-DATE IS NOT NUMERIC) OR                                 
+                  (SALE-MONTH < 1 OR SALE-MONTH > 12) OR                        
+                  (SALE-DAY < 1 OR SALE-DAY > 31)                               
+             SET WS-ERR-DATE-NOT-VAL TO TRUE                                    
+             MOVE 'INVALID DATE' TO WS-R-REASON                                 
+          ELSE IF BRANCH NOT = WS-BRANCH-IS-FLAG                                
+             SET WS-ERR-WRONG-BRANCH TO TRUE                                    
+             MOVE 'WRONG BRANCH' TO WS-R-REASON                                 
+          END-IF.                                                               
+          IF WS-NO-RCODE                                                        
+             MOVE SALE-REC TO RECORD-TO-SORT                                    
+             RELEASE RECORD-TO-SORT                                             
+          ELSE                                                                  
+             PERFORM WRITE-TO-REJECT-DS                                         
+             SET WS-NO-RCODE TO TRUE                                            
+             IF NORTH-BRANCH                                                    
+                ADD 1 TO WS-N-REJECT-COUNT                                      
+             ELSE IF SOUTH-BRANCH                                               
+                ADD 1 TO WS-S-REJECT-COUNT                                      
+             ELSE                                                               
+                DISPLAY 'ERROR WITH BRANCHES - CHECK CODE'                      
+             END-IF                                                             
+          END-IF.                                                               
+                                                                                
+       MERGING-THE-BRANCHES.                                                    
+          OPEN OUTPUT MERGED.                                                   
+          MERGE SORT-WORK ASCENDING KEY                                         
+                            TEMP-PROD-CODE OF RECORD-TO-SORT                    
+                            ASCENDING KEY                                       
+                            TEMP-SALE-DATE OF RECORD-TO-SORT                    
+                            ASCENDING KEY                                       
+                            TEMP-ORDER-NO OF RECORD-TO-SORT                     
+               USING SORTEDN SORTEDS                                            
+               OUTPUT PROCEDURE IS CHECK-FOR-DUPLICATES.                        
+          MOVE 0 TO WS-EOF.                                                     
+          CLOSE MERGED.                                                         
+                                                                                
+       CHECK-FOR-DUPLICATES.                                                    
+          MOVE SPACES TO REL-PROD-CODE.                                         
+          MOVE ZERO TO REL-SALE-DATE.                                           
+          MOVE SPACES TO REL-ORDER-NO.                                          
+          PERFORM UNTIL WS-EOF = 1                                              
+             RETURN SORT-WORK                                                   
+                AT END MOVE 1 TO WS-EOF                                         
+             END-RETURN                                                         
+             IF WS-EOF = 0                                                      
+                MOVE RECORD-TO-SORT TO SALE-REC                                 
+                PERFORM SLIDE-WINDOW                                            
+             END-IF                                                             
+          END-PERFORM.                                                          
+          SUBTRACT WS-DUPLICATE-COUNT FROM WS-AGGREGATE-COUNT.                  
+                                                                                
+       SLIDE-WINDOW.                                                            
+          IF (TEMP-PROD-CODE OF RECORD-TO-SORT EQUAL REL-PROD-CODE)             
+                 AND                                                            
+                 (TEMP-SALE-DATE OF RECORD-TO-SORT EQUAL REL-SALE-DATE)         
+                 AND                                                            
+                 (TEMP-ORDER-NO OF RECORD-TO-SORT EQUAL REL-ORDER-NO)           
+             SET WS-ERR-DUPLICATE-OR TO TRUE                                    
+             MOVE 'DUPLICATE ORDER' TO WS-R-REASON                              
+             ADD 1 TO WS-DUPLICATE-COUNT                                        
+             PERFORM WRITE-TO-REJECT-DS                                         
+             SET WS-NO-RCODE TO TRUE                                            
+          ELSE                                                                  
+             MOVE SALE-REC TO WRITE-MERGED                                      
+             WRITE WRITE-MERGED                                                 
+             MOVE SALE-REC TO LAST-REC-RELEASED                                 
+          END-IF.                                                               
+                                                                                
+       WRITE-TO-REJECT-DS.                                                      
+          MOVE SALE-REC TO WRITE-ORG-REJ-REC.                                   
+          MOVE WS-RCODE TO WRITE-REJECT-CODE.                                   
+          MOVE WS-R-REASON TO WRITE-REJ-REASON.                                 
+          WRITE WRITE-REJECT.                                                   
+      *                                                                         
+       LOAD-PRODUCT-MASTER-TABLE.                                               
+          SET WS-PROD-MSTR-IDX TO 1.                                            
+          PERFORM UNTIL WS-EOF = 1                                              
+             READ PRODMAST INTO PROD-MASTER-LIST                                
+                       AT END MOVE 1 TO WS-EOF                                  
+             END-READ                                                           
+             IF WS-EOF = 0                                                      
+                ADD 1 TO PROD-MSTR-REC-COUNT                                    
+                MOVE PROD-MASTER-LIST TO                                        
+                        PROD-MASTER-TABLE(WS-PROD-MSTR-IDX)                     
+                SET WS-PROD-MSTR-IDX UP BY 1                                    
+             END-IF                                                             
+          END-PERFORM.                                                          
+                                                                                
+       PRINT-REPORT.                                                            
+          OPEN INPUT MERGED.                                                    
+          MOVE PRINT-RPTOUT-TITLE TO WRITE-RPTOUT.                              
+          WRITE WRITE-RPTOUT.                                                   
+          PERFORM PRINT-RPTOUT-PAGE-BREAK.
+          MOVE 0 TO WS-EOF.                                                     
+          PERFORM PRINT-CUR-MERGED UNTIL WS-EOF = 1.                            
+          MOVE REP-REC TO WRITE-RPTOUT.
+          WRITE WRITE-RPTOUT.
+          PERFORM PRINT-RPTOUT-PAGE-BREAK.
+          PERFORM CHECK-HIGHEST-VALUE-PRODUCT-AND-SUM-TOTAL.
+          MOVE 'TOTAL' TO SUM-PROD-NAME.
+          MOVE SUM-MERGED-REC TO WRITE-RPTOUT.
+          WRITE WRITE-RPTOUT.
+          PERFORM PRINT-RPTOUT-PAGE-BREAK.
+          PERFORM PRINT-CONTROL-TEXT-AND-NUM.
+          CLOSE MERGED.                                                         
+                                                                                
+       PRINT-CUR-MERGED.                                                        
+          READ MERGED INTO WRITE-MERGED                                         
+             AT END MOVE 1 TO WS-EOF                                            
+          END-READ.                                                             
+          MOVE WRITE-MERGED TO SALE-REC.                                        
+          IF WS-EOF = 0                                                         
+            ADD 1 TO WS-MERG-REC-COUNT
+            IF CUR-MERGED-PROD-CODE NOT EQUAL PROD-CODE                         
+               PERFORM CHANGE-PROD-CODE
+            END-IF
+            ADD 1 TO RPT-NUM-ORDERS
+            ADD QTY TO RPT-QTY-OF-PROD
+            MULTIPLY QTY BY UNIT-PRICE GIVING CUR-MERGED-AMT
+            IF BRANCH EQUAL 'N'
+              ADD CUR-MERGED-AMT TO RPT-NORTH-AMT
+            ELSE
+              ADD CUR-MERGED-AMT TO RPT-SOUTH-AMT
+            END-IF
+          ADD CUR-MERGED-AMT TO RPT-TOTAL-AMT
+          END-IF.
+                                                                                
+       CHANGE-PROD-CODE.
+          IF CUR-MERGED-PROD-CODE NOT EQUAL ZERO
+             MOVE REP-REC TO WRITE-RPTOUT
+             WRITE WRITE-RPTOUT
+          END-IF.
+          PERFORM CHECK-HIGHEST-VALUE-PRODUCT-AND-SUM-TOTAL.
+          MOVE PROD-CODE TO CUR-MERGED-PROD-CODE.
+          MOVE PROD-CODE TO RPT-PROD-CODE.
+          SET WS-PROD-MSTR-IDX TO 1.
+          SEARCH PROD-MASTER-TABLE                                          
+             AT END MOVE 'NOT IN MASTER' TO RPT-PROD-NAME
+             WHEN CUR-MERGED-PROD-CODE EQUAL
+                       MASTER-PROD-CODE(WS-PROD-MSTR-IDX)
+                MOVE MASTER-PROD-NAME(WS-PROD-MSTR-IDX)
+                       TO RPT-PROD-NAME
+          END-SEARCH.
+          MOVE 0 TO RPT-NUM-ORDERS.
+          MOVE 0 TO RPT-QTY-OF-PROD.
+          MOVE 0 TO RPT-NORTH-AMT.
+          MOVE 0 TO RPT-SOUTH-AMT.
+          MOVE 0 TO RPT-TOTAL-AMT.
+                                                                                
+       CHECK-HIGHEST-VALUE-PRODUCT-AND-SUM-TOTAL.
+          IF RPT-TOTAL-AMT > HVP-TOTAL-AMT
+            MOVE RPT-TOTAL-AMT TO HVP-TOTAL-AMT
+            MOVE CUR-MERGED-PROD-CODE TO HVP-PROD-CODE
+          END-IF.
+          ADD RPT-NUM-ORDERS TO SUM-NUM-ORDERS.
+          ADD RPT-QTY-OF-PROD TO SUM-QTY-OF-PROD.
+          ADD RPT-NORTH-AMT TO SUM-NORTH-AMT.
+          ADD RPT-SOUTH-AMT TO SUM-SOUTH-AMT.
+          ADD RPT-TOTAL-AMT TO SUM-TOTAL-AMT.
+                                                                                
+       PRINT-RPTOUT-PAGE-BREAK.
+          MOVE PRINT-RPTOUT-PAGE-BREAK TO WRITE-RPTOUT.                         
+          WRITE WRITE-RPTOUT.                                                   
+
+       PRINT-CONTROL-TEXT-AND-NUM.
+          MOVE HVP-PROD-CODE TO CONTROL-EXTRA.
+          MOVE PRINT-CONTROL-EXTRAS TO WRITE-RPTOUT.
+          WRITE WRITE-RPTOUT.
+          MOVE SPACES TO CONTROL-EXTRA-TITLE.
+          MOVE SPACES TO CONTROL-EXTRA.
+          MOVE PRINT-CONTROL-EXTRAS TO WRITE-RPTOUT.
+          WRITE WRITE-RPTOUT.
+          MOVE 'CONTROL TOTALS ' TO CONTROL-EXTRA-TITLE.
+          MOVE PRINT-CONTROL-EXTRAS TO WRITE-RPTOUT.
+          WRITE WRITE-RPTOUT.
+          MOVE 'NORTH RECORDS READ ' TO CONTROL-TEXT.
+          MOVE WS-N-RECORD-COUNT TO CONTROL-NUMBERS.
+          MOVE PRINT-CONTROL-AMOUNTS TO WRITE-RPTOUT.
+          WRITE WRITE-RPTOUT.
+          MOVE 'NORTH RECORDS REJECTED ' TO CONTROL-TEXT
+          MOVE WS-N-REJECT-COUNT TO CONTROL-NUMBERS.
+          MOVE PRINT-CONTROL-AMOUNTS TO WRITE-RPTOUT.
+          WRITE WRITE-RPTOUT.
+          MOVE 'SOUTH RECORDS READ ' TO CONTROL-TEXT.
+          MOVE WS-S-RECORD-COUNT TO CONTROL-NUMBERS.
+          MOVE PRINT-CONTROL-AMOUNTS TO WRITE-RPTOUT.
+          WRITE WRITE-RPTOUT.
+          MOVE 'SOUTH RECORDS REJECTED ' TO CONTROL-TEXT
+          MOVE WS-S-REJECT-COUNT TO CONTROL-NUMBERS.
+          MOVE PRINT-CONTROL-AMOUNTS TO WRITE-RPTOUT.
+          WRITE WRITE-RPTOUT.
+          MOVE 'DUPLICATES DROPPED IN MERGE ' TO CONTROL-TEXT.
+          MOVE WS-DUPLICATE-COUNT TO CONTROL-NUMBERS.
+          MOVE PRINT-CONTROL-AMOUNTS TO WRITE-RPTOUT.
+          WRITE WRITE-RPTOUT.
+          MOVE 'RECORDS AGGREGATED ' TO CONTROL-TEXT.
+          MOVE WS-AGGREGATE-COUNT TO CONTROL-NUMBERS.
+          MOVE PRINT-CONTROL-AMOUNTS TO WRITE-RPTOUT.
+          WRITE WRITE-RPTOUT.
+          PERFORM CHECK-CONTROL.
+          MOVE PRINT-CONTROL-CHECK TO WRITE-RPTOUT.
+          WRITE WRITE-RPTOUT.
+
+       CHECK-CONTROL.
+          IF WS-MERG-REC-COUNT EQUAL WS-AGGREGATE-COUNT
+              MOVE 'OK' TO CONTROL-CHECK-CODE
+          ELSE
+              MOVE 'FAILED' TO CONTROL-CHECK-CODE
+          END-IF.
+
+       DECIDE-RETURN-CODE.
+          IF (WS-N-REJECT-COUNT NOT EQUAL '0') OR
+             (WS-S-REJECT-COUNT NOT EQUAL '0') OR
+             (WS-DUPLICATE-COUNT NOT EQUAL '0')
+            MOVE 4 TO RETURN-CODE
+          ELSE IF CONTROL-CHECK-CODE = 'FAILED'
+            MOVE 8 TO RETURN-CODE
+          ELSE
+            MOVE 0 TO RETURN-CODE
+          END-IF.
