@@ -24,22 +24,22 @@
 //          RECFM=FB,LRECL=80,BLKSIZE=8000                                      
 //*                                                                             
 //COMP     EXEC PGM=IMCOBOL                                                     
-//SYSIN    DD DSN=&SYSUID..EXAM.COBOL(EXAM01),DISP=SHR                          
+//SYSIN    DD DSN=&SYSUID..EXAM.COBOL(EXAM01),DDISP=SHR                          
 //SYSPRINT DD SYSOUT=*                                                          
-//SYSLIB   DD DSN=&SYSUID..EXAM.COPYBOOK,DISP=SHR                               
+//SYSLIB   DD DSN=&SYSUID..EXAM.COPYBOOK,DDISP=SHR                               
 //SYSLIN   DD DSN=&&OBJMOD,DISP=(NEW,PASS),                                     
 //            SPACE=(TRK,(1,1)),DCB=(RECFM=FB,LRECL=80)                         
 //*                                                                             
 //LINK     EXEC PGM=IMLINK,COND=(4,LT,COMP)                                     
 //SYSLIN   DD DSN=&&OBJMOD,DISP=(OLD,DELETE)                                    
-//SYSLMOD  DD DSN=&SYSUID..EXAM.LOAD(EXAM01),DISP=SHR                           
+//SYSLMOD  DD DSN=&SYSUID..EXAM.LOAD(EXAM01),DDISP=SHR                           
 //SYSPRINT DD SYSOUT=*                                                          
 //*                                                                             
 //RUN      EXEC PGM=EXAM01,COND=(4,LT)                                          
-//STEPLIB  DD DSN=&SYSUID..EXAM.LOAD,ISP=SHR                                    
-//NORTHIN  DD DSN=&SYSUID..EXAM.SALES.NORTH,DISP=SHR                            
-//SOUTHIN  DD DSN=&SYSUID..EXAM.SALES.SOUTH,DISP=SHR                            
-//PRODMAST DD DSN=&SYSUID..EXAM.PRODUCT.MASTER,DISP=SHR                         
+//STEPLIB  DD DSN=&SYSUID..EXAM.LOAD,DISP=SHR                                    
+//NORTHIN  DD DSN=&SYSUID..EXAM.SALES.NORTH,DDISP=SHR                            
+//SOUTHIN  DD DSN=&SYSUID..EXAM.SALES.SOUTH,DDISP=SHR                            
+//PRODMAST DD DSN=&SYSUID..EXAM.PRODUCT.MASTER,DDISP=SHR                         
 //SORTEDN  DD DSN=&&SORTEDN,DISP=(OLD,DELETE,DELETE)                            
 //SORTEDS  DD DSN=&&SORTEDS,DISP=(OLD,DELETE,DELETE)                            
 //MERGED   DD DSN=&SYSUID..EXAM.MERGED,DISP=(MOD,CATLG,CATLG)
