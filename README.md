@@ -70,3 +70,5 @@ The JCL has not been run on real z/OS, and would need site-specific changes ther
 
 - Date validation checks month 1–12 and day 1–31, not the length of each month.
 - The product table holds up to 100 products.
+
+Originally written and tested on an emulator. Later reviewed with Claude, which flagged portability bugs and wrote the current README; these are fixed in the second commit.
