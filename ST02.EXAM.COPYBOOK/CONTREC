@@ -1,3 +1,0 @@
-         05 TEXT-FOR-CONTROL-TOTAL  PIC X(34).
-         05 AMT-FOR-CONTROL-TOTAL   PIC ZZ,ZZ9.
-         05 FILLER                  PIC X(60) VALUE IS SPACES.
